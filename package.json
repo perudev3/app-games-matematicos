@@ -6,12 +6,12 @@
     "dev": "quasar dev",
     "lint": "eslint --ext .js,.vue ./",
     "format": "prettier --write \"**/*.{js,vue,scss,html,md,json}\" --ignore-path .gitignore",
-    "test": "echo \"No test specified\" && exit 0"
+    "test": "echo \"No automated frontend tests configured\" && exit 0"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",
-    "@capacitor/cli": "^6.2.1",
-    "@capacitor/core": "^8.0.1",
+    "@capacitor/cli": "^8.2.0",
+    "@capacitor/core": "^8.2.0",
     "@quasar/extras": "^1.15.4",
     "pinia": "^2.3.1",
     "quasar": "^2.9.2",
