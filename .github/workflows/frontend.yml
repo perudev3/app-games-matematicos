@@ -1,0 +1,17 @@
+name: Quasar frontend checks
+on:
+  pull_request:
+  push:
+    branches: [main, develop/api-migration]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run lint
+      - run: npx quasar build -m spa
