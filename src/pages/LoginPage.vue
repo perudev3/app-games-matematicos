@@ -177,7 +177,7 @@ async function login() {
     await auth.login(email.value, password.value)
     router.replace('/app/dashboard')
   } catch (err) {
-    console.error(err)
+    alert(err.response?.data?.message || 'No se pudo iniciar sesión. Verifica tus datos e inténtalo nuevamente.')
   } finally {
     loading.value = false
   }
@@ -193,7 +193,7 @@ async function register() {
     })
     router.replace('/app/dashboard')
   } catch (err) {
-    console.error(err)
+    alert(err.response?.data?.message || 'No se pudo crear la cuenta. Verifica los datos e inténtalo nuevamente.')
   } finally {
     loading.value = false
   }

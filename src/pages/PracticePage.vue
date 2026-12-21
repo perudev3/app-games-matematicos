@@ -94,10 +94,10 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { supabase } from 'src/boot/supabase'
+import api from 'src/services/api'
 
 const route = useRoute()
-const practice = route.query.practice
+const practice = route.query.practice || 'sumas'
 const level = ref(1)
 const exercise = ref(1)
 const loading = ref(false)
@@ -107,70 +107,67 @@ const selectedAnswer = ref(null)
 const showFeedback = ref(false)
 const feedbackType = ref('correct')
 const showLevelUp = ref(false)
-const current = ref({ question: '', options: [], answer: null, points: 0 })
+const current = ref({ id: null, question: '', options: [], answer: null, points: 20 })
 const book = route.query.book || null
 
 const progressPercent = computed(() => ((exercise.value - 1) / 5) * 100)
-const practiceLabel = computed(() => {
-  if (practice === 'sumas') return 'Sumas'
-  if (practice === 'restas') return 'Restas'
-  return 'Práctica'
-})
-const practiceIcon = computed(() => {
-  if (practice === 'sumas') return '➕'
-  if (practice === 'restas') return '➖'
-  return '📚'
-})
+const practiceLabel = computed(() => ({ sumas: 'Sumas', restas: 'Restas', multiplicaciones: 'Multiplicaciones', divisiones: 'Divisiones' }[practice] || 'Práctica'))
+const practiceIcon = computed(() => ({ sumas: '➕', restas: '➖', multiplicaciones: '✖️', divisiones: '➗' }[practice] || '📚'))
 
 const generateExercise = async () => {
-  loading.value = true
-  selectedAnswer.value = null
-  const res = await fetch('https://games-matem-ticas-ia-chat.vercel.app/api/generate-exercise', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ topic: practice, difficulty: level.value, book })
-  })
-  current.value = await res.json()
-  loading.value = false
+ loading.value = true
+ selectedAnswer.value = null
+ try {
+  const { data } = await api.post('/exercises', { practice, difficulty: level.value, book_id: book })
+  current.value = { ...data.data, answer: null }
+ } catch (error) {
+  console.error('Error generando ejercicio:', error)
+  current.value = { id: null, question: error.response?.data?.message || 'No se pudo cargar el ejercicio. Comprueba tu conexión e inténtalo de nuevo.', options: [], answer: null, points: 0 }
+ } finally { loading.value = false }
 }
-
 const selectAnswer = async (value) => {
-  selectedAnswer.value = value
-  const correct = value === current.value.answer
-  feedbackType.value = correct ? 'correct' : 'wrong'
+ if (showFeedback.value || !current.value.id || hearts.value < 1) return
+ selectedAnswer.value = value
+ try {
+  const { data } = await api.post('/exercises/' + current.value.id + '/answer', { answer: String(value) })
+  const result = data.data
+  current.value.answer = result.expected_answer
+  current.value.points = result.points_awarded
+  feedbackType.value = result.correct ? 'correct' : 'wrong'
   showFeedback.value = true
-  if (correct) {
-    totalPoints.value += current.value.points
-    await completeExercise(current.value.points)
-  } else {
-    hearts.value = Math.max(0, hearts.value - 1)
-  }
+  if (result.correct) totalPoints.value = result.total_xp
+  hearts.value = result.lives_remaining
   setTimeout(async () => {
-    showFeedback.value = false
-    if (exercise.value < 5) {
-      exercise.value++
-      generateExercise()
-    } else {
-      showLevelUp.value = true
-      setTimeout(() => {
-        showLevelUp.value = false
-        level.value++
-        exercise.value = 1
-        generateExercise()
-      }, 2200)
-    }
+   showFeedback.value = false
+   if (hearts.value < 1) return
+   if (exercise.value < 5) { exercise.value++; await generateExercise() }
+   else {
+    showLevelUp.value = true
+    setTimeout(async () => {
+     showLevelUp.value = false
+     level.value++
+     exercise.value = 1
+     await generateExercise()
+    }, 2200)
+   }
   }, 1400)
+ } catch (error) {
+  console.error('Error validando respuesta:', error)
+  feedbackType.value = 'wrong'
+  current.value.answer = 'No se pudo validar'
+  showFeedback.value = true
+  setTimeout(() => { showFeedback.value = false }, 1400)
+ }
 }
-
-const completeExercise = async (points) => {
-  const { data: { user } } = await supabase.auth.getUser()
-  const { error } = await supabase.rpc('complete_exercise', {
-    exercise_points: points,    // exacto como en la función
-    practice_name: practice,    // exacto como en la función
-    uid: user.id                // exacto como en la función
-  })
-  if (error) console.error('Error:', error.message)
-}
-
-onMounted(() => generateExercise())
+onMounted(async () => {
+ try {
+  const [{ data: progressData }, { data: dashboardData }] = await Promise.all([api.get('/progress'), api.get('/dashboard')])
+  const saved = (progressData.data || []).find(item => item.practice === practice)
+  if (saved) { level.value = saved.level; exercise.value = (saved.completed_exercises % 5) + 1 }
+  totalPoints.value = dashboardData.data.total_xp || 0
+  hearts.value = dashboardData.data.lives ?? 3
+  if (hearts.value < 1) { current.value.question = 'Has agotado tus vidas. Se recargará una vida cada hora.'; return }
+ } catch (error) { console.error('No se pudo cargar el progreso:', error) }
+ await generateExercise()
+})
 </script>

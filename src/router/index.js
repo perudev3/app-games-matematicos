@@ -4,20 +4,14 @@ import routes from './routes'
 import { useAuthStore } from 'stores/auth'
 
 export default route(function () {
-  const Router = createRouter({
-    history: createWebHistory(),
-    routes
-  })
-
-  Router.beforeEach((to, from, next) => {
+  const Router = createRouter({ history: createWebHistory(), routes })
+  Router.beforeEach(async (to) => {
     const auth = useAuthStore()
-
-    if (to.meta.requiresAuth && !auth.user) {
-      next('/login')
-    } else {
-      next()
-    }
+    if (auth.loading) await auth.init()
+    const requiresAuth = to.matched.some(record => record.meta.requiresAuth)
+    if (requiresAuth && !auth.user) return '/'
+    if (to.path === '/' && auth.user) return '/app/dashboard'
+    return true
   })
-
   return Router
 })

@@ -55,6 +55,7 @@
           <input
             v-model="form.email"
             class="field-input"
+            readonly
             type="email"
             placeholder="tu@email.com"
           />
@@ -156,102 +157,44 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { supabase } from 'src/boot/supabase'
+import api from 'src/services/api'
+import { useAuthStore } from 'stores/auth'
 import { useRouter } from 'vue-router'
-
-const router = useRouter()
-
-const userName = ref('Alumno')
-const userEmail = ref('')
-const editing = ref(false)
-const form = ref({ name: '', email: '' })
-const progress = ref({ total_score: 0, streak: 0 })
-const practiceProgress = ref({})
-
-/* ======================
-   HELPERS DE UI
-====================== */
-const icons  = { sumas: '➕', restas: '➖', series: '🔢', mixto: '🎲' }
-const labels = { sumas: 'Sumas', restas: 'Restas', series: 'Series', mixto: 'Mixto' }
-const themes = { sumas: 'pr-blue', restas: 'pr-red', series: 'pr-teal', mixto: 'pr-purple' }
-
-const iconFor  = (k) => icons[k]  || '📘'
-const labelFor = (k) => labels[k] || k.toUpperCase()
-const themeFor = (k) => themes[k] || 'pr-blue'
-
-/* ======================
-   CARGAR DATOS DEL USUARIO
-====================== */
-const loadProfile = async () => {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (user) {
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', user.id)
-      .single()
-
-    if (profile) {
-      userName.value = user.user_metadata?.full_name || user.name || 'Alumno'
-      userEmail.value = profile.email || user.email
-      form.value.name = profile.name || ''
-      form.value.email = profile.email || ''
-
-      progress.value.total_score = profile.total_score || 0
-      progress.value.streak = profile.streak || 0
-
-      const { data: practices } = await supabase
-        .from('practice_progress')
-        .select('*')
-        .eq('user_id', user.id)
-
-      if (practices) {
-        practices.forEach(p => {
-          practiceProgress.value[p.practice] = {
-            level: p.level,
-            exercise: p.exercise
-          }
-        })
-      }
-    }
-  }
+const router=useRouter()
+const auth=useAuthStore()
+const userName=ref('Alumno')
+const userEmail=ref('')
+const editing=ref(false)
+const form=ref({name:'',email:''})
+const progress=ref({total_score:0,streak:0})
+const practiceProgress=ref({})
+const icons={sumas:'➕',restas:'➖',series:'🔢',mixto:'🎲'}
+const labels={sumas:'Sumas',restas:'Restas',series:'Series',mixto:'Mixto'}
+const themes={sumas:'pr-blue',restas:'pr-red',series:'pr-teal',mixto:'pr-purple'}
+const iconFor=(k)=>icons[k]||'📘'
+const labelFor=(k)=>labels[k]||k.toUpperCase()
+const themeFor=(k)=>themes[k]||'pr-blue'
+const loadProfile=async()=>{
+ try {
+  const [{data:me},{data:dash},{data:prog}]=await Promise.all([api.get('/me'),api.get('/dashboard'),api.get('/progress')])
+  const user=me.data.user
+  userName.value=user.name||'Alumno'; userEmail.value=user.email||''
+  form.value={name:user.name||'',email:user.email||''}
+  progress.value.total_score=dash.data.total_xp||0
+  progress.value.streak=dash.data.streak||0
+  ;(prog.data||[]).forEach(p=>{practiceProgress.value[p.practice]={level:p.level,exercise:p.completed_exercises}})
+ } catch(error) { console.error('No se pudo cargar el perfil:',error) }
 }
-
-/* ======================
-   ACTUALIZAR PERFIL
-====================== */
-const updateProfile = async () => {
-  const { data: { user } } = await supabase.auth.getUser()
-
-  const { error } = await supabase
-    .from('profiles')
-    .update({ name: form.value.name, email: form.value.email })
-    .eq('id', user.id)
-
-  if (error) {
-    alert('Error al actualizar perfil: ' + error.message)
-  } else {
-    userName.value = form.value.name
-    userEmail.value = form.value.email
-    editing.value = false
-  }
+const updateProfile=async()=>{
+ try {
+  const {data}=await api.patch('/me',{name:form.value.name})
+  userName.value=data.data.user.name
+  form.value.name=data.data.user.name
+  editing.value=false
+  auth.user=data.data.user
+ } catch(error) { alert(error.response?.data?.message||'Error al actualizar el perfil.') }
 }
-
-const cancelEdit = () => {
-  form.value.name = userName.value
-  form.value.email = userEmail.value
-  editing.value = false
-}
-
-/* ======================
-   LOGOUT
-====================== */
-const logout = async () => {
-  await supabase.auth.signOut()
-  router.replace('/')
-}
-
-onMounted(() => {
-  loadProfile()
-})
+const cancelEdit=()=>{form.value.name=userName.value;form.value.email=userEmail.value;editing.value=false}
+const logout=async()=>{await auth.logout();router.replace('/')}
+onMounted(loadProfile)
 </script>

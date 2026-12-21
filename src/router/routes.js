@@ -18,6 +18,7 @@ export default [
   {
     path: '/app',
     component: MainLayout,
+    meta: { requiresAuth: true },
     children: [
       {
         path: 'dashboard',

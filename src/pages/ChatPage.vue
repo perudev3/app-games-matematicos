@@ -120,7 +120,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
-import { supabase } from 'src/boot/supabase'
+import api from 'src/services/api'
 
 const message = ref('')
 const loading = ref(false)
@@ -128,112 +128,47 @@ const messages = ref([])
 const conversationId = ref(null)
 const scrollRef = ref(null)
 const xpCount = ref(0)
-
-const quickSuggestions = [
-  '¿Qué es una fracción?',
-  'Explícame la multiplicación',
-  '¿Cómo resuelvo restas?',
-  'Pon un ejercicio difícil'
-]
+const logo = '/logo-sin-fondo.png'
+const quickSuggestions = ['¿Qué es una fracción?', 'Explícame la multiplicación', '¿Cómo resuelvo restas?', 'Pon un ejercicio difícil']
 
 const scrollToBottom = async () => {
-  await nextTick()
-  if (scrollRef.value) {
-    scrollRef.value.scrollTo({ top: scrollRef.value.scrollHeight, behavior: 'smooth' })
-  }
+ await nextTick()
+ if (scrollRef.value) scrollRef.value.scrollTo({ top: scrollRef.value.scrollHeight, behavior: 'smooth' })
 }
-
-const sendQuick = (text) => {
-  message.value = text
-  sendMessage()
-}
-
-const sendMessage = async () => {
-  if (!message.value.trim() || !conversationId.value) return
-
-  const userText = message.value
-  message.value = ''
-  loading.value = true
-
-  messages.value.push({ from: 'user', text: userText })
-  await saveMessage('user', userText)
-  scrollToBottom()
-
-  try {
-    const res = await fetch('https://games-matem-ticas-ia-chat.vercel.app/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: userText })
-    })
-    const data = await res.json()
-    messages.value.push({ from: 'ai', text: data.reply })
-    await saveMessage('ai', data.reply)
-    xpCount.value += 10
-  } catch (err) {
-    console.error(err)
-    messages.value.push({ from: 'ai', text: '❌ Error al procesar tu mensaje' })
-  } finally {
-    loading.value = false
-    scrollToBottom()
-  }
-}
-
+const sendQuick = (text) => { message.value = text; sendMessage() }
 const createConversation = async () => {
-  const { data: userData, error: userError } = await supabase.auth.getUser()
-
-  if (userError) {
-    console.error('Error obteniendo usuario:', userError)
-    return
-  }
-
-  const userId = userData.user?.id
-
-  if (!userId) {
-    console.error('No hay usuario autenticado')
-    return
-  }
-
-  const { data, error } = await supabase
-    .from('ai_conversations')
-    .insert({ user_id: userId })
-    .select()
-    .single()
-
-  if (error) {
-    console.error('Error creando conversación:', error)
-    return
-  }
-
-  console.log('Conversación creada correctamente:', data)
-  conversationId.value = data.id
+ const { data: dashboard } = await api.get('/dashboard')
+ xpCount.value = dashboard.data.total_xp || 0
+ const { data: list } = await api.get('/chat/conversations')
+ const existing = list.data.data.data?.[0]
+ if (existing) conversationId.value = existing.id
+ else {
+  const { data } = await api.post('/chat/conversations')
+  conversationId.value = data.data.id
+ }
+ const history = await api.get('/chat/conversations/' + conversationId.value + '/messages')
+ messages.value = (history.data.data.data || []).map(item => ({ from: item.sender, text: item.message }))
+ await scrollToBottom()
 }
-
-const saveMessage = async (sender, text) => {
-  if (!conversationId.value) {
-    console.error('❌ conversationId es null o undefined')
-    return
-  }
-
-  console.log('💾 Guardando mensaje con conversationId:', conversationId.value)
-
-  const { data, error } = await supabase
-    .from('ai_messages')
-    .insert({
-      conversation_id: conversationId.value,
-      sender,
-      message: text
-    })
-    .select()
-
-  if (error) {
-    console.error('❌ Error guardando mensaje:', error)
-    return
-  }
-
-  console.log('✅ Mensaje guardado correctamente:', data)
+const sendMessage = async () => {
+ const userText = message.value.trim()
+ if (!userText || !conversationId.value || loading.value) return
+ message.value = ''
+ loading.value = true
+ messages.value.push({ from: 'user', text: userText })
+ await scrollToBottom()
+ try {
+  const { data } = await api.post('/chat/conversations/' + conversationId.value + '/messages', { message: userText })
+  messages.value.push({ from: 'ai', text: data.data.assistant_message.message })
+ } catch (error) {
+  messages.value.push({ from: 'ai', text: error.response?.data?.message || 'No se pudo procesar tu mensaje. Inténtalo nuevamente.' })
+ } finally {
+  loading.value = false
+  await scrollToBottom()
+ }
 }
-
 onMounted(async () => {
-  await createConversation()
+ try { await createConversation() }
+ catch (error) { console.error('No se pudo iniciar MathBot:', error) }
 })
 </script>
