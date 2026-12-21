@@ -1,55 +1,24 @@
 import { defineStore } from 'pinia'
-import { supabase } from 'boot/supabase'
-
+import api from 'src/services/api'
 export const useAuthStore = defineStore('auth', {
-  state: () => ({
-    user: null,
-    loading: true
-  }),
-
-  actions: {
-    async init() {
-      const { data } = await supabase.auth.getSession()
-      this.user = data.session?.user || null
-      this.loading = false
-
-      supabase.auth.onAuthStateChange((_event, session) => {
-        this.user = session?.user || null
-      })
-    },
-
-    async login(email, password) {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password
-      })
-
-      if (error) throw error
-
-      // 🔑 Actualizar user en el store para que el watch funcione
-      this.user = data.user
-    },
-
-    async logout() {
-      await supabase.auth.signOut()
-      this.user = null
-    },
-
-    async register({ name, email, password }) {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-        options: {
-          data: {
-            full_name: name
-          }
-        }
-      })
-
-      if (error) throw error
-
-      this.user = data.user
-    }
-
+ state: () => ({ user: null, loading: true }),
+ actions: {
+  async init() {
+   if (!localStorage.getItem('math_ia_token')) { this.loading = false; return }
+   try { const { data } = await api.get('/me'); this.user = data.data.user }
+   catch { localStorage.removeItem('math_ia_token'); this.user = null }
+   finally { this.loading = false }
+  },
+  async login(email,password) {
+   const { data } = await api.post('/auth/login',{email:email.trim(),password})
+   localStorage.setItem('math_ia_token',data.data.token); this.user=data.data.user
+  },
+  async register({name,email,password}) {
+   const { data } = await api.post('/auth/register',{name:name.trim(),email:email.trim(),password,password_confirmation:password})
+   localStorage.setItem('math_ia_token',data.data.token); this.user=data.data.user
+  },
+  async logout() {
+   try { await api.post('/auth/logout') } finally { localStorage.removeItem('math_ia_token'); this.user=null }
   }
+ }
 })
