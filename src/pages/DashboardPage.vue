@@ -241,7 +241,7 @@ const loadUserData = async () => {
   streak.value=d.streak || 0
   globalLevel.value=d.level || 1
   completedCount.value=d.completed_count || 0
-  ;(d.progress || []).forEach(p => { progress.value[p.practice]={level:p.level,exercise:p.completed_exercises,percent:Math.min(100,p.completed_exercises*20)} })
+  ;(d.progress || []).forEach(p => { progress.value[p.practice]={level:p.level,exercise:p.completed_exercises,percent:(p.completed_exercises%5)*20} })
  } catch(error) { console.error('No se pudo cargar el dashboard:',error) }
 }
 const openVR = () => router.push('/vr-rewards')
