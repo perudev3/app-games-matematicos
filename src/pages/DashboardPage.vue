@@ -206,75 +206,47 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { supabase } from 'src/boot/supabase'
-
+import api from 'src/services/api'
 const router = useRouter()
-
-const userName      = ref('Alumno')
-const streak        = ref(5)
-const totalXP       = ref(240)
-const globalLevel   = ref(3)
-const completedCount= ref(12)
-
+const userName = ref('Alumno')
+const streak = ref(0)
+const totalXP = ref(0)
+const globalLevel = ref(1)
+const completedCount = ref(0)
 const firstName = computed(() => userName.value.split(' ')[0])
 const xpPercent = computed(() => totalXP.value % 100)
-
 const practices = [
-  { key: 'sumas',  label: 'Sumas',  icon: '➕', theme: 'pt-blue'   },
-  { key: 'restas', label: 'Restas', icon: '➖', theme: 'pt-red'    },
-  { key: 'series', label: 'Series', icon: '🔢', theme: 'pt-teal'   },
-  { key: 'mixto',  label: 'Mixto',  icon: '🎲', theme: 'pt-purple' },
+ { key:'sumas',label:'Sumas',icon:'➕',theme:'pt-blue' },
+ { key:'restas',label:'Restas',icon:'➖',theme:'pt-red' },
+ { key:'series',label:'Series',icon:'🔢',theme:'pt-teal' },
+ { key:'mixto',label:'Mixto',icon:'🎲',theme:'pt-purple' }
 ]
-
 const books = [
-  { key: 'libro-1', title: 'Libro 1', icon: '📗', theme: 'bt-green'  },
-  { key: 'libro-2', title: 'Libro 2', icon: '📙', theme: 'bt-orange' },
-  { key: 'libro-3', title: 'Libro 3', icon: '📘', theme: 'bt-blue'   },
+ { key:'libro-1',title:'Libro 1',icon:'📗',theme:'bt-green' },
+ { key:'libro-2',title:'Libro 2',icon:'📙',theme:'bt-orange' },
+ { key:'libro-3',title:'Libro 3',icon:'📘',theme:'bt-blue' }
 ]
-
 const progress = ref({})
-
 const stats = computed(() => [
-  { icon: '🏆', val: totalXP.value,       label: 'XP Total'  },
-  { icon: '🔥', val: streak.value,         label: 'Racha'     },
-  { icon: '✅', val: completedCount.value, label: 'Ejercicios'},
+ { icon:'🏆',val:totalXP.value,label:'XP Total' },
+ { icon:'🔥',val:streak.value,label:'Racha' },
+ { icon:'✅',val:completedCount.value,label:'Ejercicios' }
 ])
-
 const loadUserData = async () => {
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return
-
-  userName.value = user.user_metadata?.full_name || user.name || 'Alumno'
-
-  const { data } = await supabase
-    .from('practice_progress')
-    .select('*')
-    .eq('user_id', user.id)
-
-  if (data) {
-    let xp = 0, done = 0
-    data.forEach(p => {
-      progress.value[p.practice] = {
-        level:   p.level,
-        exercise:p.exercise,
-        percent: Math.floor(((p.exercise - 1) / 5) * 100)
-      }
-      xp   += (p.level - 1) * 100 + (p.exercise - 1) * 20
-      done += (p.level - 1) * 5   + (p.exercise - 1)
-    })
-    totalXP.value       = xp
-    globalLevel.value   = Math.floor(xp / 100) + 1
-    completedCount.value= done
-  }
+ try {
+  const { data } = await api.get('/dashboard')
+  const d=data.data
+  userName.value=d.user?.name || 'Alumno'
+  totalXP.value=d.total_xp || 0
+  streak.value=d.streak || 0
+  globalLevel.value=d.level || 1
+  completedCount.value=d.completed_count || 0
+  ;(d.progress || []).forEach(p => { progress.value[p.practice]={level:p.level,exercise:p.completed_exercises,percent:Math.min(100,p.completed_exercises*20)} })
+ } catch(error) { console.error('No se pudo cargar el dashboard:',error) }
 }
-
-const openVR = () => {
-  router.push('/vr-rewards')
-}
-
-const startPractice = (key) => router.push({ path: '/practice', query: { practice: key, grade: 6 } })
-const openBook      = (key) => router.push({ path: '/practice', query: { book: key,     grade: 6 } })
-const startDaily    = ()    => router.push({ path: '/practice', query: { practice: 'mixto', grade: 6 } })
-
+const openVR = () => router.push('/vr-rewards')
+const startPractice = (key) => router.push({path:'/practice',query:{practice:key,grade:6}})
+const openBook = (key) => router.push({path:'/practice',query:{practice:'sumas',book:key,grade:6}})
+const startDaily = () => router.push({path:'/practice',query:{practice:'mixto',grade:6}})
 onMounted(loadUserData)
 </script>
