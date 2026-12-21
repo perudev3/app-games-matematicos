@@ -55,6 +55,7 @@
           <input
             v-model="form.email"
             class="field-input"
+            readonly
             type="email"
             placeholder="tu@email.com"
           />
