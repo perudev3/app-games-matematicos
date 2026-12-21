@@ -137,6 +137,8 @@ const scrollToBottom = async () => {
 }
 const sendQuick = (text) => { message.value = text; sendMessage() }
 const createConversation = async () => {
+ const { data: dashboard } = await api.get('/dashboard')
+ xpCount.value = dashboard.data.total_xp || 0
  const { data: list } = await api.get('/chat/conversations')
  const existing = list.data.data.data?.[0]
  if (existing) conversationId.value = existing.id
@@ -158,7 +160,6 @@ const sendMessage = async () => {
  try {
   const { data } = await api.post('/chat/conversations/' + conversationId.value + '/messages', { message: userText })
   messages.value.push({ from: 'ai', text: data.data.assistant_message.message })
-  xpCount.value += 10
  } catch (error) {
   messages.value.push({ from: 'ai', text: error.response?.data?.message || 'No se pudo procesar tu mensaje. Inténtalo nuevamente.' })
  } finally {
