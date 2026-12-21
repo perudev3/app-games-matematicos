@@ -122,7 +122,7 @@ const generateExercise = async () => {
   current.value = { ...data.data, answer: null }
  } catch (error) {
   console.error('Error generando ejercicio:', error)
-  current.value = { id: null, question: 'No se pudo cargar el ejercicio. Comprueba tu conexión e inténtalo de nuevo.', options: [], answer: null, points: 0 }
+  current.value = { id: null, question: error.response?.data?.message || 'No se pudo cargar el ejercicio. Comprueba tu conexión e inténtalo de nuevo.', options: [], answer: null, points: 0 }
  } finally { loading.value = false }
 }
 const selectAnswer = async (value) => {
@@ -161,9 +161,12 @@ const selectAnswer = async (value) => {
 }
 onMounted(async () => {
  try {
-  const { data } = await api.get('/progress')
-  const saved = (data.data || []).find(item => item.practice === practice)
+  const [{ data: progressData }, { data: dashboardData }] = await Promise.all([api.get('/progress'), api.get('/dashboard')])
+  const saved = (progressData.data || []).find(item => item.practice === practice)
   if (saved) { level.value = saved.level; exercise.value = (saved.completed_exercises % 5) + 1 }
+  totalPoints.value = dashboardData.data.total_xp || 0
+  hearts.value = dashboardData.data.lives ?? 3
+  if (hearts.value < 1) { current.value.question = 'Has agotado tus vidas. Se recargará una vida cada hora.'; return }
  } catch (error) { console.error('No se pudo cargar el progreso:', error) }
  await generateExercise()
 })
