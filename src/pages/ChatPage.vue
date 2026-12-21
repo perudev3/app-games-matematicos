@@ -137,8 +137,13 @@ const scrollToBottom = async () => {
 }
 const sendQuick = (text) => { message.value = text; sendMessage() }
 const createConversation = async () => {
- const { data } = await api.post('/chat/conversations')
- conversationId.value = data.data.id
+ const { data: list } = await api.get('/chat/conversations')
+ const existing = list.data.data?.[0]
+ if (existing) conversationId.value = existing.id
+ else {
+  const { data } = await api.post('/chat/conversations')
+  conversationId.value = data.data.id
+ }
  const history = await api.get('/chat/conversations/' + conversationId.value + '/messages')
  messages.value = (history.data.data.data || []).map(item => ({ from: item.sender, text: item.message }))
  await scrollToBottom()
