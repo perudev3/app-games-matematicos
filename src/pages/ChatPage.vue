@@ -138,7 +138,7 @@ const scrollToBottom = async () => {
 const sendQuick = (text) => { message.value = text; sendMessage() }
 const createConversation = async () => {
  const { data: list } = await api.get('/chat/conversations')
- const existing = list.data.data?.[0]
+ const existing = list.data.data.data?.[0]
  if (existing) conversationId.value = existing.id
  else {
   const { data } = await api.post('/chat/conversations')
