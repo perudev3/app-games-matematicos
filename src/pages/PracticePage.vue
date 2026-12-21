@@ -159,5 +159,12 @@ const selectAnswer = async (value) => {
   setTimeout(() => { showFeedback.value = false }, 1400)
  }
 }
-onMounted(() => generateExercise())
+onMounted(async () => {
+ try {
+  const { data } = await api.get('/progress')
+  const saved = (data.data || []).find(item => item.practice === practice)
+  if (saved) { level.value = saved.level; exercise.value = (saved.completed_exercises % 5) + 1 }
+ } catch (error) { console.error('No se pudo cargar el progreso:', error) }
+ await generateExercise()
+})
 </script>
